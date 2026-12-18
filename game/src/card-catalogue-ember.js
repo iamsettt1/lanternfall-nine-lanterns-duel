@@ -12,6 +12,12 @@ export const EMBER_CARDS = [
   { id: 'ember-koi', name: 'Blaze Koi', suit: 'ember', cost: 5, power: 6, health: 5, ability: 'surge', art: 'koi' },
   { id: 'ember-rally', name: 'War Drums', suit: 'ember', cost: 3, power: 0, health: 0, ability: 'rally', art: 'drum', rite: true },
   { id: 'ember-dragon', name: 'Nine-Lantern Wyrm', suit: 'ember', cost: 6, power: 8, health: 7, ability: 'splash', art: 'serpent' },
+  { id: 'ember-hound', name: 'Ember Hound', suit: 'ember', cost: 2, power: 3, health: 2, ability: 'echo', art: 'fox' },
+  { id: 'ember-ashcrane', name: 'Ashen Crane', suit: 'ember', cost: 3, power: 3, health: 3, ability: 'echo', art: 'crane' },
+  { id: 'ember-sootowl', name: 'Soot Owl', suit: 'ember', cost: 4, power: 4, health: 4, ability: 'snare', art: 'owl' },
+  { id: 'ember-magmabear', name: 'Magma Bear', suit: 'ember', cost: 5, power: 7, health: 6, ability: 'pierce', art: 'bear' },
+  { id: 'ember-snare', name: 'Cinder Snare', suit: 'ember', cost: 2, power: 0, health: 0, ability: 'snarerite', art: 'wave', rite: true },
+  { id: 'ember-kindle', name: 'Kindle the Wick', suit: 'ember', cost: 1, power: 0, health: 0, ability: 'kindle', art: 'lantern', rite: true },
 ];
 export function emberCardById(id) {
   return EMBER_CARDS.find((card) => card.id === id) || null;

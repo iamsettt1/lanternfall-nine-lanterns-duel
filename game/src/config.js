@@ -29,9 +29,16 @@ export const ABILITIES = {
   spark: { name: 'SPARK', text: 'On play: draw a card.' },
   surge: { name: 'SURGE', text: 'Combo: +2/+2 after same suit.' },
   ward: { name: 'WARD', text: 'Blocks the first damage.' },
+  echo: { name: 'ECHO', text: 'On death: returns to your hand.' },
+  snare: { name: 'SNARE', text: 'On play: strongest rival there cannot strike next turn.' },
   bolt: { name: 'RITE', text: 'Rite: 4 damage to strongest rival.' },
   mend: { name: 'RITE', text: 'Rite: heal 5 lanterns, draw 1.' },
   rally: { name: 'RITE', text: 'Rite: your lane gains +2/+2.' },
+  snarerite: { name: 'RITE', text: 'Rite: strongest rival there cannot strike next turn.' },
+  kindle: { name: 'RITE', text: 'Rite: gain +2 light this turn.' },
+  tidecall: { name: 'RITE', text: 'Rite: draw 2 cards, heal 2 lanterns.' },
+  veil: { name: 'RITE', text: 'Rite: all your creatures gain WARD.' },
+  shatter: { name: 'RITE', text: 'Rite: 2 damage to every rival in that lane.' },
   none: { name: '', text: 'A steady lantern-keeper.' },
 };
 
@@ -41,6 +48,7 @@ export const MODES = [
   { key: 'draft', name: 'DRAFT', icon: '✎', blurb: 'Pick 1 of 3 ×8', color: '#17c3c8' },
   { key: 'puzzle', name: 'PUZZLE', icon: '♞', blurb: '6 lethal boards', color: '#a06bff' },
   { key: 'siege', name: 'ENDLESS SIEGE', icon: '♜', blurb: 'Waves + score', color: '#35d461' },
+  { key: 'mirror', name: 'MIRROR MATCH', icon: '◐', blurb: 'Fight your own deck', color: '#ff7ad9' },
 ];
 
 export function clampNumber(value, low, high) {

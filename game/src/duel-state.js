@@ -18,6 +18,7 @@ export function makeCreature(card, laneIndex, isFirstInLane) {
     ability: card.ability,
     art: card.art,
     wardUp: card.ability === 'ward',
+    snared: 0,
     surgeGlow: false,
     bornRound: 0,
     lunge: 0,
@@ -92,8 +93,31 @@ export function damageCreature(state, side, laneIndex, creature, amount, events)
     const lanes = side === 'player' ? state.playerLanes : state.rivalLanes;
     lanes[laneIndex] = lanes[laneIndex].filter((c) => c.uid !== creature.uid);
     events.push({ type: 'death', side, laneIndex, uid: creature.uid, name: creature.name });
+    // ECHO: the fallen creature returns to its keeper's hand (burned if hand is full).
+    if (creature.ability === 'echo') {
+      const hand = side === 'player' ? state.playerHand : state.rivalHand;
+      if (hand.length < HAND_LIMIT) {
+        hand.push(creature.cardId);
+        events.push({ type: 'echo', side, laneIndex, uid: creature.uid, name: creature.name });
+      } else {
+        events.push({ type: 'echo-burn', side, laneIndex, uid: creature.uid, name: creature.name });
+      }
+    }
   }
   return amount;
+}
+// SNARE: the strongest enemy in the lane (else strongest anywhere) cannot strike next turn.
+export function snareStrongestEnemy(state, side, laneIndex, events) {
+  const enemyLanes = side === 'player' ? state.rivalLanes : state.playerLanes;
+  const inLane = enemyLanes[laneIndex].slice().sort((a, b) => b.power - a.power)[0];
+  const target = inLane ? { creature: inLane, lane: laneIndex } : strongestCreature(enemyLanes);
+  if (!target) {
+    events.push({ type: 'snare-whiff', side, laneIndex });
+    return null;
+  }
+  target.creature.snared = Math.max(target.creature.snared || 0, 1);
+  events.push({ type: 'snare', side, laneIndex: target.lane, uid: target.creature.uid, name: target.creature.name });
+  return target.creature;
 }
 export function strongestCreature(lanes) {
   let best = null;
@@ -142,6 +166,7 @@ export function playCardFromHand(state, side, handIndex, laneIndex) {
   if (bellTowerDraws(laneIndex, card)) drawCards(state, side, 1, events);
   if (card.ability === 'bloom') healLanterns(state, side, 3, events);
   if (card.ability === 'spark') drawCards(state, side, 1, events);
+  if (card.ability === 'snare') snareStrongestEnemy(state, side, laneIndex, events);
   if (card.ability === 'splash') {
     const enemySide = side === 'player' ? 'rival' : 'player';
     const enemyLanes = side === 'player' ? state.rivalLanes : state.playerLanes;
@@ -172,6 +197,25 @@ export function resolveRite(state, side, laneIndex, card, events) {
       creature.surgeGlow = true;
     }
     events.push({ type: 'rite-rally', side, laneIndex });
+  } else if (card.ability === 'snarerite') {
+    snareStrongestEnemy(state, side, laneIndex, events);
+    events.push({ type: 'rite-snare', side, laneIndex });
+  } else if (card.ability === 'kindle') {
+    if (side === 'player') state.light += 2;
+    else state.rivalLight += 2;
+    events.push({ type: 'rite-kindle', side, laneIndex });
+  } else if (card.ability === 'tidecall') {
+    drawCards(state, side, 2, events);
+    healLanterns(state, side, 2, events);
+    events.push({ type: 'rite-tidecall', side, laneIndex });
+  } else if (card.ability === 'veil') {
+    for (const lane of ownLanes) for (const creature of lane) creature.wardUp = true;
+    events.push({ type: 'rite-veil', side, laneIndex });
+  } else if (card.ability === 'shatter') {
+    for (const target of enemyLanes[laneIndex].slice()) {
+      damageCreature(state, enemySide, laneIndex, target, 2, events);
+    }
+    events.push({ type: 'rite-shatter', side, laneIndex });
   }
 }
 // One side's creatures strike: Guard first, else lane-opposite, else the lanterns.
@@ -183,6 +227,12 @@ export function resolveStrikes(state, side) {
   for (let lane = 0; lane < 3; lane++) {
     for (const attacker of ownLanes[lane].slice()) {
       if (attacker.health <= 0) continue;
+      // SNARE: a snared creature misses this strike, then shakes free.
+      if (attacker.snared > 0) {
+        attacker.snared -= 1;
+        events.push({ type: 'snared-skip', side, lane, uid: attacker.uid, name: attacker.name });
+        continue;
+      }
       attacker.lunge = 1;
       const defenders = enemyLanes[lane];
       const guard = defenders.find((c) => c.ability === 'guard');

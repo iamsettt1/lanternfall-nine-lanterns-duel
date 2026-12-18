@@ -1,4 +1,4 @@
-// All 48 cards in one catalogue, deck building, and Draft-mode pick offers.
+// All 72 cards in one catalogue, deck building, and Draft-mode pick offers.
 import { EMBER_CARDS } from './card-catalogue-ember.js';
 import { TIDE_CARDS } from './card-catalogue-tide.js';
 import { GROVE_CARDS } from './card-catalogue-grove.js';
@@ -14,19 +14,19 @@ export function cardById(id) {
 export function cardsOfSuit(suit) {
   return ALL_CARDS.filter((card) => card.suit === suit);
 }
-// A 24-card deck: the keeper's home suit twice over, splashed with the other three.
+// A 24-card deck from the 72-card catalogue: 16 home-suit cards splashed with 8 others.
 export function buildDeckForSuit(homeSuit, random) {
-  const home = cardsOfSuit(homeSuit);
+  const home = shuffleWithRandom(cardsOfSuit(homeSuit), random).slice(0, 16);
   const others = ALL_CARDS.filter((card) => card.suit !== homeSuit && card.cost <= 4);
   const splash = shuffleWithRandom(others, random).slice(0, 8);
-  const ids = [...home.map((c) => c.id), ...home.slice(0, 4).map((c) => c.id), ...splash.map((c) => c.id)];
+  const ids = [...home.map((c) => c.id), ...splash.map((c) => c.id)];
   return shuffleWithRandom(ids, random);
 }
 export function buildRivalDeck(rival, random) {
-  const home = cardsOfSuit(rival.suit);
+  const home = shuffleWithRandom(cardsOfSuit(rival.suit), random).slice(0, 15);
   const pool = rival.skill >= 4 ? ALL_CARDS : ALL_CARDS.filter((card) => card.cost <= 5);
-  const splash = shuffleWithRandom(pool.filter((c) => c.suit !== rival.suit), random).slice(0, 6 + rival.skill);
-  const ids = [...home.map((c) => c.id), ...home.slice(0, 6).map((c) => c.id), ...splash.map((c) => c.id)];
+  const splash = shuffleWithRandom(pool.filter((c) => c.suit !== rival.suit), random).slice(0, 9);
+  const ids = [...home.map((c) => c.id), ...splash.map((c) => c.id)];
   return shuffleWithRandom(ids, random).slice(0, 24);
 }
 // Draft: eight rounds of pick-1-of-3, then the picks are tripled into a 24-card deck.

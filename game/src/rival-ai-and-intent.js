@@ -19,6 +19,10 @@ export function computeRivalIntent(state) {
   const guardInHand = affordable.find((card) => card.ability === 'guard');
   const floodCard = affordable.filter((c) => !c.rite).sort((a, b) => b.power - a.power)[0];
 
+  const snareInHand = affordable.find((card) => card.ability === 'snare' || card.ability === 'snarerite');
+  if (snareInHand && bigPlayerCreature) {
+    return { kind: 'snare', lane: weakestLane, text: '⛓ INTENT: SNARE your strongest card — it will not strike!' };
+  }
   if (hasRite && bigPlayerCreature) {
     return { kind: 'rite', lane: weakestLane, text: '⚡ INTENT: blast your strongest card — spread your power!' };
   }
@@ -64,6 +68,14 @@ export function scoreRivalPlay(state, card, intent) {
   }
   if (card.rite && card.ability === 'mend') score = state.rivalLanterns <= 10 ? 12 : 1;
   if (card.rite && card.ability === 'rally') score = state.rivalLanes.flat().length >= 2 ? 11 : 1;
+  if (card.rite && card.ability === 'snarerite') score = state.playerLanes.flat().some((c) => c.power >= 4) ? 13 : 2;
+  if (card.rite && card.ability === 'shatter') score = Math.max(...state.playerLanes.map((l) => l.length)) >= 2 ? 13 : 3;
+  if (card.rite && card.ability === 'veil') score = state.rivalLanes.flat().length >= 2 ? 10 : 1;
+  if (card.rite && card.ability === 'tidecall') score = 9;
+  if (card.rite && card.ability === 'kindle') score = state.rivalHand.length >= 3 ? 8 : 1;
+  if (card.ability === 'snare' && state.playerLanes.flat().some((c) => c.power >= 4)) score += 5;
+  if (card.ability === 'echo') score += 2; // it comes back: cheap to trade
+  if (intent.kind === 'snare' && (card.ability === 'snare' || card.ability === 'snarerite')) score += 6;
   if (intent.kind === 'guard' && card.ability === 'guard') score += 6;
   if (intent.kind === 'flood' && card.suit === intent.suit) score += 4;
   if (state.rival.skill >= 4 && card.ability === 'pierce') score += 3;
@@ -72,6 +84,13 @@ export function scoreRivalPlay(state, card, intent) {
 export function chooseRivalLane(state, card, intent) {
   const open = [0, 1, 2].filter((lane) => state.rivalLanes[lane].length < 3);
   if (open.length === 0) return 0;
+  // Lane-targeted rites and Snare creatures aim where your power is thickest.
+  if (card.ability === 'shatter' || card.ability === 'snarerite' || card.ability === 'snare') {
+    const byThreat = [0, 1, 2].sort((a, b) =>
+      state.playerLanes[b].reduce((s, c) => s + c.power, 0) - state.playerLanes[a].reduce((s, c) => s + c.power, 0));
+    const aimed = byThreat.find((lane) => card.rite || open.includes(lane));
+    if (aimed !== undefined) return aimed;
+  }
   if (card.suit === 'tide' && open.includes(1)) return 1;
   if (card.suit === 'star' && open.includes(2)) return 2;
   if (intent.lane !== undefined && open.includes(intent.lane) && (intent.kind === 'flood' || intent.kind === 'guard')) {

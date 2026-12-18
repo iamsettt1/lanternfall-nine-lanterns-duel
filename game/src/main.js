@@ -1,5 +1,5 @@
 // LANTERNFALL — Nine Lanterns Duel: main loop, screens, modes, combat sequencing.
-// 12 rivals · 48 cards · 5 modes · 3 lanes · telegraphed rival intent.
+// 12 rivals · 72 cards · 6 modes · 3 lanes · telegraphed rival intent.
 import { LANES, MODES, SUITS, VIEW_H, VIEW_W } from './config.js';
 import { makeSeededRandom } from './seeded-random.js';
 import { ALL_CARDS, buildDeckForSuit, buildRivalDeck, cardById, deckFromDraftPicks, describeDeckCurve, draftOffer } from './deck-and-draft.js';
@@ -57,12 +57,13 @@ function logLine(state, text) {
   if (state.log.length > 6) state.log.shift();
 }
 function modeLabel(state) {
-  if (!state) return '12 RIVALS · 48 CARDS · 5 MODES';
+  if (!state) return '12 RIVALS · 72 CARDS · 6 MODES';
   if (state.mode === 'campaign') return `CAMPAIGN · RIVAL ${state.rivalIndex + 1}/12`;
   if (state.mode === 'quick') return 'QUICK DUEL';
   if (state.mode === 'draft') return 'DRAFT DUEL';
   if (state.mode === 'puzzle') return `PUZZLE ${state.puzzleIndex + 1}/6`;
   if (state.mode === 'siege') return `ENDLESS SIEGE · WAVE ${state.wave}`;
+  if (state.mode === 'mirror') return 'MIRROR MATCH · YOUR OWN DECK';
   return state.mode.toUpperCase();
 }
 // ---------- duel setup ----------
@@ -169,6 +170,24 @@ function startSiegeWave(wave, score, playerLanterns) {
     bannerText: `SIEGE WAVE ${wave}`,
   });
 }
+// Mirror Match: the AI pilots an exact copy of your 24-card deck, intent and all.
+function startMirrorMatch() {
+  const random = randomForDuel();
+  const suitKeys = Object.keys(SUITS);
+  const suit = suitKeys[Math.floor(random() * suitKeys.length)];
+  const deck = buildDeckForSuit(suit, random);
+  const mirrorDeck = deck.slice().sort(() => random() - 0.5);
+  const rival = {
+    name: 'YOUR MIRROR', suit, face: 'cat', skill: 5, lanterns: 20,
+    taunt: 'I play your exact deck — better.',
+  };
+  const state = beginDuel({
+    mode: 'mirror', rival, rivalIndex: 6,
+    playerDeck: deck, rivalDeck: mirrorDeck,
+    bannerText: 'MIRROR MATCH!',
+  });
+  logLine(state, 'Mirror Match: same 24 cards both sides. Out-play yourself!');
+}
 function confirmMulligan() {
   const state = app.duel;
   if (!state || state.phase !== 'mulligan') return;
@@ -214,12 +233,13 @@ function stageShotDuel(shot) {
     state.rivalLanes[i] = lane.map((id) => makeCreature(cardById(id), i, false));
   });
   if (shot === 'cover') {
-    const owl = state.playerLanes[2][0];
-    if (owl) { owl.surgeGlow = true; owl.power += 2; owl.health += 2; owl.maxHealth += 2; }
     const serpent = state.playerLanes[1][0];
     if (serpent) serpent.health = 3;
-    const fox = state.rivalLanes[0][0];
-    if (fox) fox.health = 1;
+    const hound = state.rivalLanes[0][0];
+    if (hound) hound.health = 1;
+    // Kiln Owl is visibly SNARED: it will miss its next strike.
+    const kilnOwl = state.rivalLanes[1][0];
+    if (kilnOwl) kilnOwl.snared = 1;
     state.suitsPlayedThisTurn = ['star'];
   }
   state.intent = { kind: 'flood', lane: 0, text: staging.intentText };
@@ -285,6 +305,23 @@ function applyEventFx(state, events) {
       playSurgeArpeggio();
     } else if (event.type === 'ward-block') {
       addFloatingText(center.x, center.y - 50, 'WARD BLOCKS!', '#9fdcff', 28);
+    } else if (event.type === 'echo') {
+      addFloatingText(center.x, center.y - 56, `↺ ECHO! ${event.name} returns to hand`, '#9ff0d8', 27);
+      spawnEmberBurst(center.x, center.y, '#9ff0d8', 26);
+      logLine(state, `Echo: ${event.name} returns to ${event.side === 'player' ? 'your' : 'the rival'} hand.`);
+    } else if (event.type === 'snare') {
+      addFloatingText(center.x, center.y - 56, `⛓ SNARED! ${event.name} cannot strike`, '#ffb3e2', 27);
+      spawnEmberBurst(center.x, center.y, '#ff7ad9', 24);
+      logLine(state, `Snare: ${event.name} cannot strike next turn.`);
+    } else if (event.type === 'snared-skip') {
+      addFloatingText(center.x, center.y - 50, `⛓ ${event.name} is snared — no strike!`, '#ffb3e2', 25);
+    } else if (event.type === 'rite-kindle') {
+      addFloatingText(center.x, center.y - 50, '+2 LIGHT!', '#ffe066', 30);
+    } else if (event.type === 'rite-veil') {
+      addFloatingText(center.x, center.y - 50, 'WARD FOR ALL!', '#9fdcff', 30);
+    } else if (event.type === 'rite-shatter') {
+      addFloatingText(center.x, center.y - 50, 'SHATTER -2 TO LANE!', '#ddc9ff', 30);
+      playRiteZap();
     } else if (event.type === 'death') {
       addFloatingText(center.x, center.y, `${event.name} falls`, '#e8ddff', 24);
       spawnEmberBurst(center.x, center.y, '#cfc4ff', 26);
@@ -515,6 +552,21 @@ function renderLanes(state, timeMs) {
         drawCardFace(ctx, card, rect.x, rect.y + lungeY, rect.w, rect.h, {
           creature, showText: false, surgeGlow: creature.surgeGlow, flash: creature.flash,
         });
+        if (creature.snared > 0) {
+          ctx.save();
+          ctx.fillStyle = '#a4136e';
+          roundedRectPath(ctx, rect.x + 6, rect.y + lungeY + rect.h * 0.38, rect.w - 12, 30, 15);
+          ctx.fill();
+          ctx.strokeStyle = '#ffd7f2';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '900 16px Verdana, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('⛓ SNARED', rect.x + rect.w / 2, rect.y + lungeY + rect.h * 0.38 + 16);
+          ctx.restore();
+        }
       });
     }
     // lane control pips
@@ -598,7 +650,7 @@ function renderBottomBar(state) {
   ctx.fillText(modeLabel(state), 1124, 548);
   ctx.font = '700 14px Verdana, sans-serif';
   ctx.fillStyle = '#cfc8e0';
-  ctx.fillText('12 RIVALS · 48 CARDS · 5 MODES', 1124, 572);
+  ctx.fillText('12 RIVALS · 72 CARDS · 6 MODES', 1124, 572);
   ctx.restore();
   const canEnd = state.phase === 'play';
   addButton('end-turn', 1014, 588, 220, 64, state.phase === 'mulligan' ? 'KEEP / MULLIGAN ↓' : 'END TURN ▶', '#e63b2e',
@@ -652,6 +704,21 @@ function renderBottomBar(state) {
       ctx.fillText('✦ SURGE READY +2/+2', rect.x + rect.w / 2, rect.y - 15);
       ctx.restore();
     }
+    if (selected && (card.ability === 'snare' || card.ability === 'echo')) {
+      ctx.save();
+      ctx.fillStyle = card.ability === 'snare' ? '#ff7ad9' : '#3ddbb9';
+      roundedRectPath(ctx, rect.x - 22, rect.y - 34, rect.w + 44, 32, 16);
+      ctx.fill();
+      ctx.strokeStyle = '#fff6da';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.fillStyle = '#2a0a2e';
+      ctx.font = '900 16.5px Verdana, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(card.ability === 'snare' ? '⛓ SNARE: rival cannot strike!' : '↺ ECHO: returns to hand on death!', rect.x + rect.w / 2, rect.y - 17);
+      ctx.restore();
+    }
     if (state.phase === 'mulligan' && app.mulliganToss.has(i)) {
       ctx.save();
       ctx.fillStyle = 'rgba(230,59,46,0.85)';
@@ -678,7 +745,7 @@ function renderBottomBar(state) {
   }
   if (state.phase === 'play' && app.selectedHand >= 0) {
     const card = cardById(state.playerHand[app.selectedHand]);
-    const surgeTagShown = card && card.ability === 'surge' && state.suitsPlayedThisTurn.includes(card.suit);
+    const surgeTagShown = card && ((card.ability === 'surge' && state.suitsPlayedThisTurn.includes(card.suit)) || card.ability === 'snare' || card.ability === 'echo');
     if (card && !surgeTagShown) {
       drawOutlinedText(`▼ Click a lane (Q/W/E) to play ${card.name} ${SUITS[card.suit].glyph} ▼`, 640, 514, '900 19px Verdana, sans-serif', '#ffe066');
     }
@@ -746,19 +813,19 @@ function renderTitle(timeMs) {
   drawOutlinedText('LANTERNFALL', 640, 92, '900 96px Georgia, serif', '#ffe9a8');
   paintGlowingLantern(ctx, 178, 88, 34, '#ff5a3d');
   paintGlowingLantern(ctx, 1102, 88, 34, '#ffb03a');
-  drawOutlinedText('NINE LANTERNS DUEL · 12 RIVALS · 48 CARDS · 5 MODES', 640, 156, '900 27px Verdana, sans-serif', '#ffffff');
+  drawOutlinedText('NINE LANTERNS DUEL · 12 RIVALS · 72 CARDS · 6 MODES', 640, 156, '900 27px Verdana, sans-serif', '#ffffff');
   ctx.save();
   ctx.font = '700 19px Verdana, sans-serif';
   ctx.fillStyle = '#ffd9a8';
   ctx.textAlign = 'center';
   ctx.fillText('Guard your 20 lanterns across Dawn Steps, Mirror Pool and Bell Tower. Read the INTENT. Counter it.', 640, 190);
   ctx.restore();
-  // five mode cards
+  // six mode cards
   app.modeRects = [];
   MODES.forEach((mode, i) => {
-    const x = 52 + i * 242;
+    const x = 34 + i * 204;
     const y = 222;
-    const w = 226;
+    const w = 192;
     const h = 196;
     const hovered = pointInRect(app.mouse.x, app.mouse.y, { x, y, w, h });
     ctx.save();
@@ -776,19 +843,20 @@ function renderTitle(timeMs) {
     ctx.lineWidth = hovered ? 4 : 2.5;
     ctx.stroke();
     ctx.restore();
-    drawOutlinedText(mode.icon, x + w / 2, y + 52, '900 56px Georgia, serif', '#ffffff');
-    drawOutlinedText(mode.name, x + w / 2, y + 112, '900 25px Verdana, sans-serif', '#ffffff');
+    drawOutlinedText(mode.icon, x + w / 2, y + 50, '900 52px Georgia, serif', '#ffffff');
+    drawOutlinedText(mode.name, x + w / 2, y + 110, `900 ${mode.name.length > 11 ? 19 : 24}px Verdana, sans-serif`, '#ffffff');
     ctx.save();
-    ctx.font = '700 18px Verdana, sans-serif';
+    ctx.font = '700 16px Verdana, sans-serif';
     ctx.fillStyle = '#ffe9a8';
     ctx.textAlign = 'center';
-    ctx.fillText(mode.blurb, x + w / 2, y + 146);
-    ctx.font = '900 16px Verdana, sans-serif';
+    ctx.fillText(mode.blurb, x + w / 2, y + 144);
+    ctx.font = '900 14.5px Verdana, sans-serif';
     ctx.fillStyle = '#ffffff';
     const extra = mode.key === 'campaign' ? `Rival ${Math.min(12, app.campaign.unlocked)}/12 unlocked`
       : mode.key === 'puzzle' ? 'Win in ONE turn'
       : mode.key === 'draft' ? 'Build your deck'
       : mode.key === 'siege' ? 'How long can you hold?'
+      : mode.key === 'mirror' ? 'AI pilots your deck'
       : 'Instant duel';
     ctx.fillText(extra, x + w / 2, y + 174);
     ctx.restore();
@@ -824,7 +892,7 @@ function renderTitle(timeMs) {
   ctx.textAlign = 'center';
   ctx.fillText('Click a card → click a lane · Keys 1–7 + Q/W/E · Space = End Turn · H = help · M = mute', 640, 716);
   ctx.fillStyle = '#ffd9a8';
-  ctx.fillText('GUARD · PIERCE · SPLASH · BLOOM · SPARK · SURGE · WARD — every suit told by colour AND shape ▲ ● ◆ ✦', 640, 746);
+  ctx.fillText('GUARD · PIERCE · SPLASH · BLOOM · SPARK · SURGE · WARD · ECHO · SNARE — colour AND shape ▲ ● ◆ ✦', 640, 746);
   ctx.restore();
   renderHelpOverlay();
 }
@@ -914,6 +982,7 @@ function restartCurrentMode() {
   else if (state.mode === 'puzzle') startPuzzle(state.puzzleIndex);
   else if (state.mode === 'siege') startSiegeWave(1, 0, 20);
   else if (state.mode === 'draft') startDraft();
+  else if (state.mode === 'mirror') startMirrorMatch();
   else startQuickDuel();
 }
 function startMode(mode) {
@@ -923,6 +992,7 @@ function startMode(mode) {
   else if (mode === 'draft') startDraft();
   else if (mode === 'puzzle') startPuzzle(0);
   else if (mode === 'siege') startSiegeWave(1, 0, 20);
+  else if (mode === 'mirror') startMirrorMatch();
 }
 // ---------- input ----------
 canvas.addEventListener('pointermove', (event) => {

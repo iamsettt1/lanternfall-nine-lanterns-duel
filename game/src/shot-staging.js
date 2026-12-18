@@ -7,21 +7,21 @@ export const COVER_STAGING = {
   rivalLanterns: 9,
   light: 3,
   maxLight: 6,
-  hand: ['ember-stag', 'tide-crane', 'star-crane', 'grove-stag', 'ember-bolt'],
-  selectedIndex: 2, // Void Crane raised, Surge-ready after a Star
+  hand: ['ember-stag', 'tide-echokoi', 'star-gravitymoth', 'grove-stag', 'ember-bolt'],
+  selectedIndex: 2, // Gravity Moth raised: SNARE stops their strongest striking
   rivalHandCount: 5,
   playerLanes: [
     ['ember-cat', 'grove-fox'],
     ['tide-serpent', 'tide-turtle'],
-    ['star-owl'],
+    ['star-echoowl', 'star-owl'],
   ],
   rivalLanes: [
-    ['ember-fox', 'ember-moth'],
+    ['ember-hound', 'ember-moth'],
     ['ember-owl'],
-    ['star-fox', 'ember-crane'],
+    ['star-fox', 'ember-sootowl'],
   ],
   intentText: '▲ INTENT: flood DAWN STEPS with Ember — answer there!',
-  logLine: 'Surge ready: play Void Crane ✦ after Oracle Owl for +2/+2!',
+  logLine: 'Gravity Moth SNAREs their strongest — it cannot strike!',
 };
 export const WIN_STAGING = {
   rivalIndex: 6,

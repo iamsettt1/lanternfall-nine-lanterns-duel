@@ -42,5 +42,6 @@ export const CONTROLS_HELP = [
   'Read the INTENT banner: it telegraphs the rival plan — counter it!',
   'GUARD must be struck first · PIERCE spills to lanterns · SPLASH chips a lane.',
   'BLOOM heals · SPARK draws · SURGE combos same-suit · WARD blocks one hit.',
+  'ECHO returns to hand on death · SNARE stops the strongest rival striking.',
   'Lanes: Dawn Steps first card +1 ⚔ · Mirror Pool Tide heals · Bell Tower Star draws.',
 ];
